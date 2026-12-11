@@ -1,0 +1,4 @@
+{
+  "baseUrl": "http://bim-server.company.local:8000/",
+  "apiToken": ""
+}

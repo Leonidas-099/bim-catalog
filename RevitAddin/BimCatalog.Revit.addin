@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>BIM Каталог</Name>
+    <Assembly>C:\ProgramData\BimCatalog\BimCatalog.Revit.dll</Assembly>
+    <AddInId>9D531A7C-7D0A-4E8D-91F5-5F0B2D5B9A11</AddInId>
+    <FullClassName>BimCatalog.Revit.App</FullClassName>
+    <VendorId>BIMCATALOG</VendorId>
+    <VendorDescription>Корпоративный каталог семейств Revit</VendorDescription>
+  </AddIn>
+</RevitAddIns>

@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Журнал действий{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('admin_users') }}">Пользователи</a><div class="heading"><div><h1>Журнал действий</h1><p>Последние 500 событий каталога</p></div></div>
+<section class="panel results"><div class="table-wrap"><table><thead><tr><th>Время</th><th>Пользователь</th><th>Действие</th><th>Семейство</th><th>IP</th></tr></thead><tbody>{% for log in logs %}<tr><td>{{ log.created_at }}</td><td>{{ log.username or 'anonymous' }}</td><td>{{ {'login':'Вход','download':'Скачивание','publish':'Публикация','user_create':'Создание пользователя','user_toggle':'Изменение статуса','user_delete':'Удаление пользователя','user_password_change':'Смена пароля'}.get(log.action, log.action) }}</td><td>{% if log.family_id %}{{ log.family_id }}{% if log.revision %} · ред. {{ log.revision }}{% endif %}{% else %}—{% endif %}</td><td>{{ log.ip_address or '—' }}</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

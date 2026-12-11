@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Пользователи{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('catalog') }}">Каталог</a>
+<div class="heading"><div><h1>Пользователи</h1><p>Управление доступом к каталогу</p></div><a class="secondary link-button" href="{{ url_for('admin_audit') }}">Журнал действий</a></div>
+<section class="panel compact form-panel">
+  <h2>Добавить пользователя</h2>
+  <form method="post" class="fields">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Логин<input name="username" minlength="3" maxlength="80" pattern="[A-Za-z0-9._-]+" required></label>
+    <label>Пароль<input type="password" name="password" minlength="8" required></label>
+    <label>Роль<select name="role"><option value="viewer">Читатель</option><option value="editor">Редактор</option><option value="admin">Администратор</option></select></label>
+    <button class="primary" type="submit">Создать пользователя</button>
+  </form>
+</section>
+<section class="panel results"><h2 class="result-title">Учётные записи <span>{{ users|length }}</span></h2><div class="table-wrap"><table><thead><tr><th>Логин</th><th>Роль</th><th>Состояние</th><th>Действия</th></tr></thead><tbody>
+{% for user in users %}<tr><td><strong>{{ user.username }}</strong></td><td>{{ {'admin':'Администратор','editor':'Редактор','viewer':'Читатель'}[user.role] }}</td><td>{{ 'Активен' if user.active else 'Отключён' }}</td><td><form class="inline-form" method="post" action="{{ url_for('toggle_user', user_id=user.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" type="submit">{{ 'Отключить' if user.active else 'Включить' }}</button></form><form class="inline-form" method="post" action="{{ url_for('change_user_password', user_id=user.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input class="password-inline" type="password" name="new_password" minlength="8" placeholder="Новый пароль" required><button class="secondary" type="submit">Сменить пароль</button></form>{% if user.id != request.session.get('user_id') %}<form class="inline-form" method="post" action="{{ url_for('delete_user', user_id=user.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger" type="submit">Удалить</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

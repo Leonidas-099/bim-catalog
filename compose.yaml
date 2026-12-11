@@ -1,0 +1,38 @@
+services:
+  bim-catalog:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      BIM_SECRET_KEY: ${BIM_SECRET_KEY:?set BIM_SECRET_KEY in .env}
+      BIM_ADMIN_PASSWORD: ${BIM_ADMIN_PASSWORD:?set BIM_ADMIN_PASSWORD in .env}
+      BIM_EDITOR_PASSWORD: ${BIM_EDITOR_PASSWORD:?set BIM_EDITOR_PASSWORD in .env}
+      BIM_VIEWER_PASSWORD: ${BIM_VIEWER_PASSWORD:?set BIM_VIEWER_PASSWORD in .env}
+      BIM_API_TOKEN: ${BIM_API_TOKEN:-}
+      BIM_SECURE_COOKIE: ${BIM_SECURE_COOKIE:-0}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - bim_catalog_data:/app/data
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bim_catalog}
+      POSTGRES_USER: ${POSTGRES_USER:-bim_catalog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - bim_catalog_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  bim_catalog_data:
+  bim_catalog_postgres:

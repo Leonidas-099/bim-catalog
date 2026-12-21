@@ -292,7 +292,16 @@ async def request_status(request: Request, request_id: int, status: str=Form("")
 
 @app.get("/admin/folders", response_class=HTMLResponse)
 async def folders_page(request: Request):
-    require_role(request, role="admin"); conn=db(); folders=conn.execute("SELECT id,name,discipline,parent_id FROM folders ORDER BY name").fetchall(); conn.close(); return templates.TemplateResponse(request=request, name="folders.html", context=context(request, folders=folders))
+    require_role(request, role="admin")
+    conn = db()
+    folders = conn.execute("""
+        SELECT folder.id, folder.name, folder.discipline, parent.name AS parent_name
+        FROM folders AS folder
+        LEFT JOIN folders AS parent ON parent.id = folder.parent_id
+        ORDER BY folder.name
+    """).fetchall()
+    conn.close()
+    return templates.TemplateResponse(request=request, name="folders.html", context=context(request, folders=folders))
 
 @app.post("/admin/folders")
 async def folder_create(request: Request, name: str=Form(""), discipline: str=Form("Общие"), parent_id: str=Form(""), csrf_token: str=Form("", alias="csrf")):

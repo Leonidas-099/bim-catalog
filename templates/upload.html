@@ -13,7 +13,14 @@
         <option value="">Выберите раздел</option>
         {% for item in disciplines %}<option {% if '' == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
       </select></label>
-      <label>Папка<select name="folder_id"><option value="">Без папки</option>{% for folder in folders %}<option value="{{ folder.id }}">{{ folder.name }}</option>{% endfor %}</select></label><label>Функциональный тип<input name="functional_type" maxlength="150" placeholder="например, Дверь"></label><label>Теги<input name="tags" maxlength="500" placeholder="например, фасад, типовое, МГЭ"></label><label>Категория<input name="category" placeholder="Например, двери" maxlength="100" required value="{{ '' }}"></label>
+      <label>Папка
+        <select name="folder_id"{% if not folders %} aria-describedby="folder-help"{% endif %}>
+          <option value="">Без папки</option>
+          {% for folder in folders %}<option value="{{ folder.id }}">{{ folder.name }}</option>{% endfor %}
+        </select>
+        {% if not folders %}<small id="folder-help">Папок пока нет. Администратор может создать папку в разделе «Папки». Семейство можно опубликовать без папки.</small>{% endif %}
+      </label>
+      <label>Функциональный тип<input name="functional_type" maxlength="150" placeholder="например, Дверь"></label><label>Теги<input name="tags" maxlength="500" placeholder="например, фасад, типовое, МГЭ"></label><label>Категория<input name="category" placeholder="Например, двери" maxlength="100" required value="{{ '' }}"></label>
       <label>Описание<textarea name="description" maxlength="2000">{{ '' }}</textarea></label>
     {% endif %}
     <label>Год Revit<input name="year" inputmode="numeric" pattern="20[0-9]{2}" maxlength="4" placeholder="2025" required value="{{ '' }}"></label>

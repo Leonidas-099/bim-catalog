@@ -4,7 +4,7 @@
 <a class="back" href="{{ url_for('catalog') }}">Все семейства</a>
 <div class="heading">
   <div><h1>{{ family.name }}</h1><p>{{ family.discipline }} · {{ family.category }}</p></div>
-  {% if role == 'editor' %}<a class="primary" href="{{ url_for('upload', family_id=family.id) }}">Добавить версию</a>{% endif %}
+  {% if role in ['admin', 'editor'] %}<a class="primary" href="{{ url_for('upload', family_id=family.id) }}">Добавить версию</a>{% endif %}
 </div>
 {% if family.description %}<p class="description">{{ family.description }}</p>{% endif %}
 <section class="panel results">
@@ -17,7 +17,7 @@
         <td><strong>{{ version.revision }}</strong>{% if loop.first %} <span class="badge">Последняя</span>{% endif %}
           {% if version.notes %}<small class="version-notes">{{ version.notes }}</small>{% endif %}
         </td>
-        <td>{{ version.year }}</td><td>{{ version.uploaded_at[:10] }}</td>
+        <td>{{ version.year }}</td><td>{{ version.uploaded_at.strftime('%Y-%m-%d') }}</td>
         <td>{% if role %}<a href="/families/{{ family.id }}/versions/{{ version.revision }}/file">Скачать {{ version.filename }}</a>{% else %}<a href="{{ url_for('login_page') }}">Войдите, чтобы скачать {{ version.filename }}</a>{% endif %}
           <small>{{ (version.size / 1024)|round(1) }} КиБ</small></td>
       </tr>

@@ -121,7 +121,8 @@ def filters(request):
 def listed(conn, query, discipline, year, folder="", tag="", functional_type=""):
     rows = conn.execute("SELECT f.*, fo.name AS folder_name, v.revision, v.year, v.uploaded_at FROM families f LEFT JOIN folders fo ON fo.id=f.folder_id JOIN versions v ON v.family_id=f.id AND v.revision=(SELECT MAX(revision) FROM versions WHERE family_id=f.id AND (?='' OR CAST(year AS TEXT)=?)) WHERE (?='' OR f.discipline=?) AND (?='' OR CAST(f.folder_id AS TEXT)=? OR fo.name=?) AND (?='' OR f.tags ILIKE ?) AND (?='' OR f.functional_type=?) ORDER BY v.uploaded_at DESC, f.id DESC", (year, year, discipline, discipline, folder, folder, folder, tag, "%" + tag + "%", functional_type, functional_type)).fetchall()
     words = query.casefold().split()
-    return [r for r in rows if all(w in " ".join(r[k] for k in ("name","discipline","category","description","folder_name","tags","functional_type")).casefold() for w in words)]
+    searchable_fields = ("name", "discipline", "category", "description", "folder_name", "tags", "functional_type")
+    return [r for r in rows if all(w in " ".join(r[k] or "" for k in searchable_fields).casefold() for w in words)]
 
 def family(conn, family_id):
     row = conn.execute("SELECT * FROM families WHERE id=?", (family_id,)).fetchone()
@@ -150,7 +151,7 @@ async def logout(request: Request, csrf_token: str = Form("", alias="csrf")):
 
 @app.get("/", response_class=HTMLResponse)
 async def catalog(request: Request):
-    require_role(request, public=True); conn=db(); query, discipline, year, folder, tag, functional_type=filters(request); rows=listed(conn,query,discipline,year,folder,tag,functional_type); years=[r[0] for r in conn.execute("SELECT DISTINCT year FROM versions ORDER BY year DESC")]; folders=conn.execute("SELECT id,name FROM folders ORDER BY name").fetchall(); conn.close()
+    require_role(request, public=True); conn=db(); query, discipline, year, folder, tag, functional_type=filters(request); rows=listed(conn,query,discipline,year,folder,tag,functional_type); years=[r["year"] for r in conn.execute("SELECT DISTINCT year FROM versions ORDER BY year DESC")]; folders=conn.execute("SELECT id,name FROM folders ORDER BY name").fetchall(); conn.close()
     return templates.TemplateResponse(request=request, name="catalog.html", context=context(request, families=rows, query=query, discipline=discipline, year=year, folder=folder, tag=tag, functional_type=functional_type, years=years, folders=folders))
 
 @app.get("/families/{family_id:int}", response_class=HTMLResponse)

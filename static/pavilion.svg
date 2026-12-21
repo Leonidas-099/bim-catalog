@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 260" stroke="#487ed8" stroke-linejoin="round" fill="none">
+  <defs>
+    <pattern id="grid" width="56" height="24" patternUnits="userSpaceOnUse">
+      <path d="M0 0L56 24M0 24L56 0" stroke="#9ebff1" stroke-width=".55"/>
+    </pattern>
+    <pattern id="glass" width="18" height="54" patternUnits="userSpaceOnUse">
+      <rect width="18" height="54" fill="#b9d7ff"/>
+      <path d="M2 0V54M0 46H18" stroke-width=".65"/>
+      <path d="M6 4V42" stroke="white" opacity=".8"/>
+    </pattern>
+    <g id="floor">
+      <path d="M0 0l-160 -68.6 140 -60 160 68.6Z" fill="#f3f9ff"/>
+      <path d="M0 0v8l-160 -68.6v-8Z" fill="#d9eaff"/>
+      <path d="M0 0v8l140 -60v-8Z" fill="#8eb8f6"/>
+    </g>
+    <g id="storey">
+      <rect x="-144" y="-54" width="144" height="54" transform="skewY(23.2)" fill="url(#glass)"/>
+      <g transform="skewY(-23.2)">
+        <rect y="-54" width="126" height="54" fill="url(#glass)"/>
+        <rect y="-54" width="126" height="54" fill="#447ed9" opacity=".24"/>
+        <path d="M18 0v-54h18V0M90 0v-54h18V0" fill="#eef6ff"/>
+      </g>
+      <path d="M-144 -62v-54l32 14v54Z" fill="#f6fbff"/>
+    </g>
+  </defs>
+  <rect width="540" height="260" stroke="none" fill="url(#grid)" opacity=".65"/>
+  <g stroke-width=".75" opacity=".7" stroke-dasharray="5 4">
+    <path d="M16 148L370 -4M42 66L502 263M82 258L523 69M197 260L524 120M149 23V216M309 0V260M449 0V209"/>
+  </g>
+  <g transform="translate(309 234) scale(.93)">
+    <use href="#floor"/>
+    <use href="#storey" y="-12"/>
+    <use href="#floor" y="-60"/>
+    <use href="#storey" x="3" y="-68"/>
+    <use href="#floor" y="-116"/>
+    <path d="M-132 -57l112 -48 132 56 -112 48Z" transform="translate(0 -126)" fill="#d2e6ff"/>
+    <path d="M-132 -183v9l112 -48v-9Zm112 -48v9l122 52 10 -5Z" fill="#a2c6fa"/>
+    <path d="M-69 -167l48 -21 44 19 -48 21Z" fill="#f7fbff"/>
+    <path d="M-69 -167v8l44 19v-8Zm44 19v8l48 -21v-8Z" fill="#92bbf6"/>
+    <path d="M-55 -161l48 -21m-33 27 48 -21"/>
+  </g>
+  <g stroke-width=".85">
+    <path d="M123 177L283 246M121 181l5 -9m154 78 6 -10M335 248l140 -60m-142 55 5 10m134 -70 6 10M474 52v125m-5 -120 10 -5m-10 124 10 -5"/>
+    <path d="M100 103h12m-6 -6v12M387 26h12m-6 -6v12M497 152h12m-6 -6v12"/>
+  </g>
+</svg>

@@ -9,7 +9,7 @@ except ImportError:
     psycopg = None
     dict_row = None
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException, Depends
 from pydantic import BaseModel
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, JSONResponse
@@ -229,11 +229,28 @@ async def upload(request: Request, family_id: int|None=None, csrf_token: str=For
     conn.close(); audit(request, "publish", family_id, revision, filename); return RedirectResponse(f"/families/{family_id}", status_code=HTTP_303_SEE_OTHER)
 
 @app.get("/families/{family_id:int}/versions/{revision}/file")
-async def download(request: Request, family_id:int, revision:int, api_authorized: bool = False):
-    require_role(request, public=api_authorized); conn=db(); row=conn.execute("SELECT filename,content FROM versions WHERE family_id=? AND revision=?",(family_id,revision)).fetchone(); conn.close()
-    if row is None: raise HTTPException(404)
+async def download(request: Request, family_id: int, revision: int):
+    require_role(request)
+    return family_download_response(request, family_id, revision)
+
+def family_download_response(request: Request, family_id: int, revision: int):
+    with db() as conn:
+        row = conn.execute(
+            "SELECT filename, content FROM versions WHERE family_id=? AND revision=?",
+            (family_id, revision),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(404)
+
+    filename = row["filename"]
+    fallback = filename if re.fullmatch(r"[A-Za-z0-9._ -]+", filename) else f"family-{family_id}-r{revision}.rfa"
+    disposition = f'attachment; filename="{fallback}"; filename*=UTF-8\'\'{quote(filename, safe="")}'
     audit(request, "download", family_id, revision)
-    return StreamingResponse(io.BytesIO(row["content"]), media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{row["filename"]}"', "Cache-Control":"no-store"})
+    return StreamingResponse(
+        io.BytesIO(row["content"]),
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": disposition, "Cache-Control": "no-store"},
+    )
 
 @app.get("/healthz")
 async def healthz():
@@ -289,7 +306,7 @@ async def api_families(request: Request):
 @app.get("/api/v1/families/{family_id:int}/versions/{revision}/file")
 async def api_download(request: Request, family_id:int, revision:int):
     require_api_access(request)
-    return await download(request,family_id,revision,api_authorized=True)
+    return family_download_response(request, family_id, revision)
 
 @app.get("/requests", response_class=HTMLResponse)
 async def requests_list(request: Request):

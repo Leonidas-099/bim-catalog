@@ -46,7 +46,16 @@ small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; }
 .search input { border: none; font-size: 15px; }
 .search button { padding-inline: 25px; }
 .panel { background: white; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
-.filters { margin-top: 18px; display: grid; align-items: end; grid-template-columns: 1.25fr 1.1fr 1fr 1.2fr .85fr auto; gap: 14px; padding: 20px 22px; }
+.filters { margin-top: 18px; display: grid; align-items: end; grid-template-columns: 1.25fr 1.25fr 1fr .85fr auto; gap: 14px; padding: 20px 22px; }
+.folder-section { margin-top: 24px; }
+.folder-breadcrumbs { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 16px; overflow-wrap: anywhere; }
+.folder-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.folder-tile { display: flex; align-items: center; gap: 12px; padding: 14px; text-decoration: none; font-weight: 650; overflow-wrap: anywhere; }
+.folder-tile:hover { border-color: var(--primary); }
+.folder-tile .icon { width: 24px; height: 24px; }
+.folder-management { margin-top: 22px; }
+.folder-management .fields { margin-bottom: 16px; }
+.folder-create .fields { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
 .library { margin: 32px 0 16px; }
 .library h2 { margin-right: auto; font-size: 24px; }
 label { min-width: 0; display: grid; gap: 7px; color: #40506a; font-size: 13px; font-weight: 600; }
@@ -113,6 +122,7 @@ tbody tr:hover { background: #f6f9ff; }
   margin-top: 16px;
 }
 .request-discussion .comment-form button { min-height: 44px; justify-self: end; }
+.request-delete { margin-top: 16px; }
 @media (max-width: 1020px) {
   .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .form-panel .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -142,6 +152,7 @@ tbody tr:hover { background: #f6f9ff; }
   th, td { padding: 12px; }
   td { min-width: 110px; }
   .component { min-width: 165px; }
+  .folder-create .fields { grid-template-columns: 1fr; }
   .request-status-form { grid-template-columns: minmax(0, 1fr); }
   .request-discussion .comment-form button { width: 100%; }
 }

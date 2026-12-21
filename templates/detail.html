@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ family.name }}{% endblock %}
 {% block content %}
-<a class="back" href="{{ url_for('catalog') }}">Все семейства</a>
+<a class="back" href="{{ url_for('catalog').include_query_params(folder=family.folder_id) if family.folder_id else url_for('catalog') }}">{{ 'К папке' if family.folder_id else 'В библиотеку' }}</a>
 <div class="heading">
   <div><h1>{{ family.name }}</h1><p>{{ family.discipline }} · {{ family.category }}</p></div>
   {% if role in ['admin', 'editor'] %}<a class="primary" href="{{ url_for('upload', family_id=family.id) }}">Добавить версию</a>{% endif %}

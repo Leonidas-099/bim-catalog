@@ -1,2 +1,58 @@
-{% extends "base.html" %}{% block title %}Папки каталога{% endblock %}{% block content %}
-<a class="back" href="{{ url_for('catalog') }}">Каталог</a><div class="heading"><div><h1>Папки каталога</h1><p>Иерархия библиотеки и разделы</p></div></div><section class="panel compact form-panel"><h2>Добавить папку</h2><form method="post" class="fields"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Название<input name="name" maxlength="150" required></label><label>Родительская папка<select name="parent_id"><option value="">Корень</option>{% for parent in folders %}<option value="{{ parent.id }}">{{ parent.name }}</option>{% endfor %}</select></label><label>Раздел<select name="discipline">{% for item in disciplines %}<option>{{ item }}</option>{% endfor %}</select></label><button class="primary" type="submit">Создать папку</button></form></section><section class="panel results"><h2 class="result-title">Папки <span>{{ folders|length }}</span></h2><div class="table-wrap"><table><thead><tr><th>Название</th><th>Раздел</th><th>Родитель</th></tr></thead><tbody>{% for folder in folders %}<tr><td>{{ folder.name }}</td><td>{{ folder.discipline }}</td><td>{{ folder.parent_name or 'Корень' }}</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Папки каталога{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>{{ current_folder.name if current_folder else 'Папки каталога' }}</h1>
+  <a class="link-button" href="{{ url_for('catalog').include_query_params(folder=current_folder.id) if current_folder else url_for('catalog') }}">Открыть в каталоге</a>
+</div>
+{{ folder_breadcrumbs(folder_path, 'folders_page', 'Папки каталога') }}
+{% if child_folders %}
+  <div class="folder-grid">
+    {% for child in child_folders %}
+      <a class="folder-tile panel" href="{{ url_for('folders_page').include_query_params(folder=child.id) }}">
+        {{ icon('folder-icon') }}<span>{{ child.name }}<small>{{ child.discipline }}</small></span>
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <p>{{ 'Подпапок пока нет.' if current_folder else 'Папок пока нет.' }}</p>
+{% endif %}
+<section class="panel compact form-panel folder-management folder-create">
+  <h2>{{ 'Добавить подпапку' if current_folder else 'Добавить папку' }}</h2>
+  <form method="post" action="{{ url_for('folder_create') }}" class="fields">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if current_folder %}<input type="hidden" name="parent_id" value="{{ current_folder.id }}">{% endif %}
+    <label>Название<input name="name" maxlength="150" required></label>
+    <label>Раздел
+      <select name="discipline">
+        {% for discipline in disciplines %}
+          <option{% if current_folder and discipline == current_folder.discipline %} selected{% endif %}>{{ discipline }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="primary" type="submit">Создать папку</button>
+  </form>
+</section>
+{% if current_folder %}
+  <section class="panel compact form-panel folder-management">
+    <h2>Управление папкой</h2>
+    <form method="post" action="{{ url_for('folder_move', folder_id=current_folder.id) }}" class="fields">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Родительская папка
+        <select name="parent_id">
+          <option value="">Верхний уровень</option>
+          {% for id, label in destinations %}
+            <option value="{{ id }}"{% if id == current_folder.parent_id %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="secondary" type="submit">Переместить папку</button>
+    </form>
+    <form method="post" action="{{ url_for('folder_delete', folder_id=current_folder.id) }}"
+          onsubmit="return confirm('Удалить папку? Подпапки перейдут на верхний уровень. Семейства останутся в каталоге без папки.')">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="danger" type="submit">Удалить папку</button>
+    </form>
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,4 +1,5 @@
 import hmac, io, os, re, secrets, hashlib, base64
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 
 try:
@@ -91,10 +92,9 @@ def require_role(request: Request, role=None, public=False):
     return current
 
 
-def audit(request, action, family_id=None, revision=None, details=None):
-    conn = db()
-    conn.execute("INSERT INTO audit_logs (user_id, username, action, family_id, revision, ip_address, details) VALUES (?, ?, ?, ?, ?, ?, ?)", (getattr(request.state, "user_id", request.session.get("user_id")), getattr(request.state, "username", request.session.get("username", "anonymous")), action, family_id, revision, request.client.host if request.client else None, details))
-    conn.connection.commit(); conn.close()
+def audit(request, action, family_id=None, revision=None, details=None, *, connection=None):
+    with (db() if connection is None else nullcontext(connection)) as conn:
+        conn.execute("INSERT INTO audit_logs (user_id, username, action, family_id, revision, ip_address, details) VALUES (?, ?, ?, ?, ?, ?, ?)", (getattr(request.state, "user_id", request.session.get("user_id")), getattr(request.state, "username", request.session.get("username", "anonymous")), action, family_id, revision, request.client.host if request.client else None, details))
 
 def check_post(request, token):
     expected = request.session.get("csrf", "")
@@ -118,8 +118,8 @@ def require_api_access(request):
 def filters(request):
     return [request.query_params.get(k, "").strip() for k in ("q", "discipline", "year", "folder", "tag", "functional_type")]
 
-def listed(conn, query, discipline, year, folder="", tag="", functional_type=""):
-    rows = conn.execute("SELECT f.*, fo.name AS folder_name, v.revision, v.year, v.uploaded_at FROM families f LEFT JOIN folders fo ON fo.id=f.folder_id JOIN versions v ON v.family_id=f.id AND v.revision=(SELECT MAX(revision) FROM versions WHERE family_id=f.id AND (?='' OR CAST(year AS TEXT)=?)) WHERE (?='' OR f.discipline=?) AND (?='' OR CAST(f.folder_id AS TEXT)=? OR fo.name=?) AND (?='' OR f.tags ILIKE ?) AND (?='' OR f.functional_type=?) ORDER BY v.uploaded_at DESC, f.id DESC", (year, year, discipline, discipline, folder, folder, folder, tag, "%" + tag + "%", functional_type, functional_type)).fetchall()
+def listed(conn, query, discipline, year, folder="", tag="", functional_type="", *, root_only=False, folder_id=None):
+    rows = conn.execute("SELECT f.*, fo.name AS folder_name, v.revision, v.year, v.uploaded_at FROM families f LEFT JOIN folders fo ON fo.id=f.folder_id JOIN versions v ON v.family_id=f.id AND v.revision=(SELECT MAX(revision) FROM versions WHERE family_id=f.id AND (?='' OR CAST(year AS TEXT)=?)) WHERE (?='' OR f.discipline=?) AND (?='' OR CAST(f.folder_id AS TEXT)=? OR fo.name=?) AND (?='' OR f.tags ILIKE ?) AND (?='' OR f.functional_type=?) AND (NOT ? OR f.folder_id IS NULL) AND (CAST(? AS INTEGER) IS NULL OR f.folder_id=?) ORDER BY v.uploaded_at DESC, f.id DESC", (year, year, discipline, discipline, folder, folder, folder, tag, "%" + tag + "%", functional_type, functional_type, root_only, folder_id, folder_id)).fetchall()
     words = query.casefold().split()
     searchable_fields = ("name", "discipline", "category", "description", "folder_name", "tags", "functional_type")
     return [r for r in rows if all(w in " ".join(r[k] or "" for k in searchable_fields).casefold() for w in words)]
@@ -128,6 +128,24 @@ def family(conn, family_id):
     row = conn.execute("SELECT * FROM families WHERE id=?", (family_id,)).fetchone()
     if row is None: raise HTTPException(404)
     return row
+
+def folder_index(conn):
+    return {row["id"]: row for row in conn.execute(
+        "SELECT id, name, discipline, parent_id FROM folders ORDER BY name, id"
+    ).fetchall()}
+
+def folder_path(folders, folder_id):
+    path = []
+    seen = set()
+    while folder_id is not None:
+        if folder_id in seen:
+            raise HTTPException(409, "В структуре папок обнаружен цикл.")
+        if folder_id not in folders:
+            raise HTTPException(404, "Папка не найдена.")
+        seen.add(folder_id)
+        path.append(folders[folder_id])
+        folder_id = folders[folder_id]["parent_id"]
+    return path[::-1]
 
 @app.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
@@ -151,8 +169,23 @@ async def logout(request: Request, csrf_token: str = Form("", alias="csrf")):
 
 @app.get("/", response_class=HTMLResponse)
 async def catalog(request: Request):
-    require_role(request, public=True); conn=db(); query, discipline, year, folder, tag, functional_type=filters(request); rows=listed(conn,query,discipline,year,folder,tag,functional_type); years=[r["year"] for r in conn.execute("SELECT DISTINCT year FROM versions ORDER BY year DESC")]; folders=conn.execute("SELECT id,name FROM folders ORDER BY name").fetchall(); conn.close()
-    return templates.TemplateResponse(request=request, name="catalog.html", context=context(request, families=rows, query=query, discipline=discipline, year=year, folder=folder, tag=tag, functional_type=functional_type, years=years, folders=folders))
+    require_role(request, public=True)
+    query, discipline, year, folder, tag, functional_type = filters(request)
+    selected_folder_id = int(folder) if folder.isascii() and folder.isdecimal() and len(folder) <= 10 else None
+    with db() as conn:
+        folders = folder_index(conn)
+        path = folder_path(folders, selected_folder_id)
+        children = [row for row in folders.values() if row["parent_id"] == selected_folder_id]
+        rows = listed(conn, query, discipline, year, folder if not path else "", tag, functional_type,
+                      root_only=not any((folder, query, discipline, year, tag, functional_type)),
+                      folder_id=selected_folder_id)
+        years = [r["year"] for r in conn.execute("SELECT DISTINCT year FROM versions ORDER BY year DESC")]
+    return templates.TemplateResponse(
+        request=request, name="catalog.html",
+        context=context(request, families=rows, query=query, discipline=discipline, year=year,
+                        tag=tag, functional_type=functional_type, years=years, folder=folder,
+                        folder_path=path, child_folders=children),
+    )
 
 @app.get("/families/{family_id:int}", response_class=HTMLResponse)
 async def detail(request: Request, family_id: int):
@@ -161,17 +194,19 @@ async def detail(request: Request, family_id: int):
 
 @app.get("/families/new", response_class=HTMLResponse)
 @app.get("/families/{family_id:int}/versions/new", response_class=HTMLResponse)
-async def upload_page(request: Request, family_id: int|None=None):
+async def upload_page(request: Request, family_id: int|None=None, folder: int|None=None):
     require_role(request, role="editor")
     conn = db()
     existing_family = family(conn, family_id) if family_id is not None else None
     folders = conn.execute("SELECT id,name FROM folders ORDER BY name").fetchall()
     conn.close()
-    revit_years = range(min(datetime.now(timezone.utc).year + 1, 2099), 1999, -1)
+    earliest_revit_year = 2019
+    latest_revit_year = min(datetime.now(timezone.utc).year + 1, 2099)
+    revit_years = range(latest_revit_year, earliest_revit_year - 1, -1)
     return templates.TemplateResponse(
         request=request,
         name="upload.html",
-        context=context(request, family=existing_family, folders=folders, revit_years=revit_years),
+        context=context(request, family=existing_family, folders=folders, revit_years=revit_years, selected_folder=folder),
     )
 
 @app.post("/families/new")
@@ -300,24 +335,89 @@ async def request_status(request: Request, request_id: int, status: str=Form("")
     if status not in {"new","accepted","in_progress","review","released","rejected","closed"}: raise HTTPException(400, "Недопустимый статус.")
     conn=db(); conn.execute("UPDATE requests SET status=?, assignee_id=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (status, int(assignee_id) if assignee_id else None, request_id)); conn.connection.commit(); conn.close(); audit(request,"request_status",details=f"{request_id}:{status}:{assignee_id}"); return RedirectResponse("/requests", status_code=HTTP_303_SEE_OTHER)
 
-@app.get("/admin/folders", response_class=HTMLResponse)
-async def folders_page(request: Request):
+@app.post("/requests/{request_id:int}/delete")
+async def delete_request(request: Request, request_id: int, csrf_token: str = Form("", alias="csrf")):
     require_role(request, role="admin")
-    conn = db()
-    folders = conn.execute("""
-        SELECT folder.id, folder.name, folder.discipline, parent.name AS parent_name
-        FROM folders AS folder
-        LEFT JOIN folders AS parent ON parent.id = folder.parent_id
-        ORDER BY folder.name
-    """).fetchall()
-    conn.close()
-    return templates.TemplateResponse(request=request, name="folders.html", context=context(request, folders=folders))
+    check_post(request, csrf_token)
+    with db() as conn:
+        deleted = conn.execute("DELETE FROM requests WHERE id=? RETURNING id", (request_id,)).fetchone()
+        if deleted is None:
+            raise HTTPException(404)
+        audit(request, "request_delete", details=str(request_id), connection=conn)
+    return RedirectResponse("/requests", status_code=HTTP_303_SEE_OTHER)
+
+@app.get("/admin/folders", response_class=HTMLResponse)
+async def folders_page(request: Request, folder: int | None = None):
+    require_role(request, role="admin")
+    with db() as conn:
+        folders = folder_index(conn)
+    path = folder_path(folders, folder)
+    current = path[-1] if path else None
+    children = [row for row in folders.values() if row["parent_id"] == folder]
+    destinations = []
+    if current:
+        for candidate in folders.values():
+            candidate_path = folder_path(folders, candidate["id"])
+            if current not in candidate_path:
+                destinations.append((candidate["id"], " / ".join(row["name"] for row in candidate_path)))
+        destinations.sort(key=lambda destination: destination[1].casefold())
+    return templates.TemplateResponse(
+        request=request, name="folders.html",
+        context=context(request, folder_path=path, current_folder=current,
+                        child_folders=children, destinations=destinations),
+    )
+
+def redirect_to_folders(folder_id):
+    location = "/admin/folders" if folder_id is None else f"/admin/folders?folder={folder_id}"
+    return RedirectResponse(location, status_code=HTTP_303_SEE_OTHER)
 
 @app.post("/admin/folders")
-async def folder_create(request: Request, name: str=Form(""), discipline: str=Form("Общие"), parent_id: str=Form(""), csrf_token: str=Form("", alias="csrf")):
-    require_role(request, role="admin"); check_post(request, csrf_token)
-    if not name.strip() or discipline not in disciplines: raise HTTPException(400,"Укажите название и раздел.")
-    conn=db(); conn.execute("INSERT INTO folders(name,discipline,parent_id) VALUES(?,?,?) ON CONFLICT (name,parent_id) DO NOTHING",(name.strip(),discipline,int(parent_id) if parent_id else None)); conn.connection.commit(); conn.close(); audit(request,"folder_create",details=name.strip()); return RedirectResponse("/admin/folders", status_code=HTTP_303_SEE_OTHER)
+async def folder_create(request: Request, name: str = Form(""), discipline: str = Form("Общие"),
+                        parent_id: int | None = Form(None), csrf_token: str = Form("", alias="csrf")):
+    require_role(request, role="admin")
+    check_post(request, csrf_token)
+    name = name.strip()
+    if not 0 < len(name) <= 150 or discipline not in disciplines:
+        raise HTTPException(400, "Укажите название и раздел.")
+    with db() as conn:
+        conn.execute("LOCK TABLE folders IN SHARE ROW EXCLUSIVE MODE")
+        folders = folder_index(conn)
+        folder_path(folders, parent_id)
+        if any(row["parent_id"] == parent_id and row["name"] == name for row in folders.values()):
+            raise HTTPException(409, "Папка с таким названием уже есть на этом уровне.")
+        conn.execute("INSERT INTO folders(name,discipline,parent_id) VALUES(?,?,?)", (name, discipline, parent_id))
+        audit(request, "folder_create", details=name, connection=conn)
+    return redirect_to_folders(parent_id)
+
+@app.post("/admin/folders/{folder_id:int}/move")
+async def folder_move(request: Request, folder_id: int, parent_id: int | None = Form(None),
+                      csrf_token: str = Form("", alias="csrf")):
+    require_role(request, role="admin")
+    check_post(request, csrf_token)
+    with db() as conn:
+        conn.execute("LOCK TABLE folders IN SHARE ROW EXCLUSIVE MODE")
+        folders = folder_index(conn)
+        current = folder_path(folders, folder_id)[-1]
+        destination = folder_path(folders, parent_id)
+        if current in destination:
+            raise HTTPException(400, "Папку нельзя переместить в себя или в её подпапку.")
+        if current["parent_id"] != parent_id:
+            if any(row["parent_id"] == parent_id and row["name"] == current["name"] for row in folders.values()):
+                raise HTTPException(409, "Папка с таким названием уже есть в месте назначения.")
+            conn.execute("UPDATE folders SET parent_id=? WHERE id=?", (parent_id, folder_id))
+            audit(request, "folder_move", details=f'{current["name"]} (№{folder_id})', connection=conn)
+    return redirect_to_folders(folder_id)
+
+@app.post("/admin/folders/{folder_id:int}/delete")
+async def folder_delete(request: Request, folder_id: int, csrf_token: str = Form("", alias="csrf")):
+    require_role(request, role="admin")
+    check_post(request, csrf_token)
+    with db() as conn:
+        conn.execute("LOCK TABLE folders IN SHARE ROW EXCLUSIVE MODE")
+        current = folder_path(folder_index(conn), folder_id)[-1]
+        conn.execute("DELETE FROM folders WHERE id=?", (folder_id,))
+        audit(request, "folder_delete", details=f'{current["name"]} (№{folder_id})', connection=conn)
+    return redirect_to_folders(current["parent_id"])
 
 @app.get("/admin/users", response_class=HTMLResponse)
 async def admin_users(request: Request):

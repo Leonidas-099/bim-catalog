@@ -2,7 +2,8 @@
 {% set heading = 'Добавить версию' if family else 'Добавить семейство' %}
 {% block title %}{{ heading }}{% endblock %}
 {% block content %}
-<a class="back" href="{{ url_for('detail', family_id=family.id) if family else url_for('catalog') }}">{{ family.name if family else 'Все семейства' }}</a>
+{% set back_url = url_for('catalog').include_query_params(folder=selected_folder) if selected_folder else url_for('catalog') %}
+<a class="back" href="{{ url_for('detail', family_id=family.id) if family else back_url }}">{{ family.name if family else ('К папке' if selected_folder else 'В библиотеку') }}</a>
 <section class="panel compact">
   <h1>{{ heading }}</h1>
   <form method="post" enctype="multipart/form-data" class="fields">
@@ -16,7 +17,7 @@
       <label>Папка
         <select name="folder_id"{% if not folders %} aria-describedby="folder-help"{% endif %}>
           <option value="">Без папки</option>
-          {% for folder in folders %}<option value="{{ folder.id }}">{{ folder.name }}</option>{% endfor %}
+          {% for folder in folders %}<option value="{{ folder.id }}"{% if folder.id == selected_folder %} selected{% endif %}>{{ folder.name }}</option>{% endfor %}
         </select>
         {% if not folders %}<small id="folder-help">Папок пока нет. Администратор может создать папку в разделе «Папки». Семейство можно опубликовать без папки.</small>{% endif %}
       </label>

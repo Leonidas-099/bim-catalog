@@ -10,6 +10,19 @@
 {% macro icon(name) -%}
   <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#{{ name }}"/></svg>
 {%- endmacro %}
+{% macro folder_breadcrumbs(path, endpoint, root_label) %}
+  <nav class="folder-breadcrumbs" aria-label="Путь к папке">
+    <a href="{{ url_for(endpoint) }}">{{ root_label }}</a>
+    {% for folder in path %}
+      <span aria-hidden="true">/</span>
+      {% if loop.last %}
+        <span aria-current="location">{{ folder.name }}</span>
+      {% else %}
+        <a href="{{ url_for(endpoint).include_query_params(folder=folder.id) }}">{{ folder.name }}</a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+{% endmacro %}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <path id="box" d="M12 2 2.5 7v10l9.5 5 9.5-5V7L12 2ZM3 7l9 5 9-5M12 12v10M7 5l9.5 5"/>
@@ -17,6 +30,7 @@
     <path id="search" d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/>
     <path id="logout" d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5"/>
     <path id="layers" d="m2 7 10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5"/>
+    <path id="folder-icon" d="M3 5h7l3 3h8v11H3Z"/>
   </defs>
 </svg>
 <header>

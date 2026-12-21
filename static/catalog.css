@@ -97,6 +97,22 @@ tbody tr:hover { background: #f6f9ff; }
 .password-inline { width: 145px; }
 .comment, .comment-form { padding: 20px; }
 .version-notes, .description, .comment p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.requests-table { min-width: 990px; table-layout: fixed; }
+.requests-table th, .requests-table td { min-width: 0; padding: 14px 12px; vertical-align: top; }
+.requests-table th:first-child { width: 23%; }
+.requests-date { width: 108px; }
+.requests-actions { width: 174px; }
+.requests-table td { overflow-wrap: anywhere; }
+.request-actions, .request-status-form { display: grid; gap: 8px; }
+.request-actions { grid-template-columns: minmax(0, 1fr); }
+.request-actions select, .request-actions button,
+.request-status-form select, .request-status-form button { min-width: 0; min-height: 44px; }
+.request-actions button { width: 100%; }
+.request-status-form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 16px;
+}
+.request-discussion .comment-form button { min-height: 44px; justify-self: end; }
 @media (max-width: 1020px) {
   .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .form-panel .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -126,6 +142,8 @@ tbody tr:hover { background: #f6f9ff; }
   th, td { padding: 12px; }
   td { min-width: 110px; }
   .component { min-width: 165px; }
+  .request-status-form { grid-template-columns: minmax(0, 1fr); }
+  .request-discussion .comment-form button { width: 100%; }
 }
 @media (max-width: 620px) {
   .navigation { gap: 14px; }

@@ -162,7 +162,17 @@ async def detail(request: Request, family_id: int):
 @app.get("/families/new", response_class=HTMLResponse)
 @app.get("/families/{family_id:int}/versions/new", response_class=HTMLResponse)
 async def upload_page(request: Request, family_id: int|None=None):
-    require_role(request, role="editor"); conn=db(); f=family(conn,family_id) if family_id is not None else None; folders=conn.execute("SELECT id,name FROM folders ORDER BY name").fetchall(); conn.close(); return templates.TemplateResponse(request=request, name="upload.html", context=context(request, family=f, folders=folders))
+    require_role(request, role="editor")
+    conn = db()
+    existing_family = family(conn, family_id) if family_id is not None else None
+    folders = conn.execute("SELECT id,name FROM folders ORDER BY name").fetchall()
+    conn.close()
+    revit_years = range(min(datetime.now(timezone.utc).year + 1, 2099), 1999, -1)
+    return templates.TemplateResponse(
+        request=request,
+        name="upload.html",
+        context=context(request, family=existing_family, folders=folders, revit_years=revit_years),
+    )
 
 @app.post("/families/new")
 @app.post("/families/{family_id:int}/versions/new")

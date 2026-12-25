@@ -1,15 +1,18 @@
 """Private library on a local disk or a mounted network share."""
 import hashlib
+import logging
 import os
 import re
 import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi import HTTPException
 
 
 CATEGORIES = {"Арматура", "Двери", "Окна", "Оборудование"}
+logger = logging.getLogger(__name__)
 
 
 def prepare_library():
@@ -53,6 +56,44 @@ def publication():
         for path in reversed(created):
             path.unlink(missing_ok=True)
         raise
+
+
+@contextmanager
+def deletion():
+    """Move files aside until the database transaction has committed."""
+    moved = []
+
+    def stage(key):
+        if not key:
+            return
+        path = checked(key)
+        if not path.exists():
+            return
+        if not path.is_file():
+            raise HTTPException(409, "По пути файла находится каталог.")
+        pending = path.with_name(f".delete-{uuid4().hex}")
+        path.rename(pending)
+        moved.append((path, pending))
+
+    try:
+        yield stage
+    except BaseException:
+        for path, pending in reversed(moved):
+            pending.rename(path)
+        raise
+    else:
+        for path, pending in moved:
+            try:
+                pending.unlink(missing_ok=True)
+            except OSError:
+                logger.exception("Не удалось удалить файл %s", pending)
+
+
+def remove_empty_family_directory(item):
+    try:
+        checked(directory(item)).rmdir()
+    except (OSError, HTTPException):
+        pass  # The folder may be absent, or it may contain unmanaged files.
 
 
 def save(created, item, filename, stream, revision=None):

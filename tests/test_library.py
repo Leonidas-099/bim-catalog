@@ -96,3 +96,50 @@ class LibraryTest(unittest.TestCase):
             self.assertEqual(migrate(), 1)
             self.assertEqual(migrate(), 0)
             self.assertEqual([api(i) for i in (1, 2, 3)], [b"first", b"second", b"legacy"])
+
+            delete_family = url + "/delete"
+            delete_file = url + "/attachments/3/delete"
+            delete_version = url + "/versions/3/delete"
+            client.post("/login", data=dict(username="editor", password="test-password", csrf=token("/login")))
+            page = client.get(url).text
+            self.assertNotIn(">Папки</a>", page)
+            self.assertNotIn(">Администрирование</a>", page)
+            self.assertNotIn("Удалить семейство", page)
+            for path in (delete_family, delete_file, delete_version, "/admin/folders/2/delete"):
+                self.assertEqual(client.post(path, data=dict(csrf=token(url))).status_code, 403)
+
+            client.cookies.clear()
+            client.post("/login", data=dict(username="admin", password="test-admin", csrf=token("/login")))
+            page = client.get(url).text
+            self.assertIn(">Папки</a>", page)
+            self.assertIn(">Администрирование</a>", page)
+            self.assertIn("Удалить семейство", page)
+            self.assertEqual(client.post(delete_family).status_code, 400)
+            data["csrf"] = token(url)
+            with patch.object(app, "audit", side_effect=RuntimeError("test rollback")):
+                with self.assertRaisesRegex(RuntimeError, "test rollback"):
+                    client.post(delete_file, data=data)
+            self.assertEqual(client.get(url + "/attachments/3").content, b"pdf")
+            self.assertEqual(client.post(delete_file, data=data).status_code, 200)
+            self.assertEqual(client.get(url + "/attachments/3").status_code, 404)
+            self.assertFalse((folder / "doc.pdf").exists())
+            for revision in (1, 2, 3):
+                result = client.post(f"{url}/versions/{revision}/delete", data=data)
+                self.assertEqual(result.status_code, 200)
+            self.assertFalse(list(folder.glob("*.rfa")))
+            self.assertIn("Нет версий", client.get("/").text)
+            api_list = client.get("/api/v1/families", headers={"Authorization": "Bearer test-token"})
+            self.assertEqual(api_list.json(), {"families": []})
+            republished = client.post(url + "/versions/new", data=data, files={"file": ("Кран.rfa", b"new")})
+            self.assertEqual(republished.status_code, 200)
+            self.assertEqual(api(4), b"new")
+
+            with app.db() as conn:
+                conn.execute("INSERT INTO requests(type,title,description,family_id) VALUES('issue','Заявка','Тест',1)")
+            self.assertEqual(client.post(delete_family, data=data).status_code, 200)
+            self.assertEqual(client.get(url).status_code, 404)
+            self.assertFalse(folder.exists())
+            with app.db() as conn:
+                self.assertIsNone(conn.execute("SELECT family_id FROM requests").fetchone()["family_id"])
+                self.assertEqual(conn.execute("SELECT COUNT(*) AS n FROM attachments").fetchone()["n"], 0)
+                self.assertIsNotNone(conn.execute("SELECT id FROM audit_logs WHERE action='family_delete'").fetchone())

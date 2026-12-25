@@ -54,7 +54,7 @@
     {% for family in families %}
       <tr>
         <td><div class="component">{{ icon('box') }}<div><a class="family-name" href="{{ url_for('detail', family_id=family.id) }}">{{ family.name }}</a><small>{{ family.category }}{% if family.functional_type %} · {{ family.functional_type }}{% endif %}{% if family.tags %} · {{ family.tags }}{% endif %}</small></div></div></td>
-        <td>{{ family.discipline }}{% if family.folder_name %}<small>{{ family.folder_name }}</small>{% endif %}</td><td>{{ family.year }}</td><td><span class="badge">{{ family.revision }}</span></td>
+        <td>{{ family.discipline }}{% if family.folder_name %}<small>{{ family.folder_name }}</small>{% endif %}</td><td>{{ family.year or '—' }}</td><td>{% if family.revision %}<span class="badge">{{ family.revision }}</span>{% else %}Нет версий{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>

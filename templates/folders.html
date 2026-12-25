@@ -4,13 +4,14 @@
 <div class="heading">
   <h1>{{ current_folder.name if current_folder else 'Папки каталога' }}</h1>
   <a class="link-button" href="{{ url_for('catalog').include_query_params(folder=current_folder.id) if current_folder else url_for('catalog') }}">Открыть в каталоге</a>
+  {% if current_folder %}{% with target_folder=current_folder %}{% include "folder_delete.html" %}{% endwith %}{% endif %}
 </div>
 {{ folder_breadcrumbs(folder_path, 'folders_page', 'Папки каталога') }}
 {% if child_folders %}
   <div class="folder-grid">
     {% for child in child_folders %}
-      <div>
-        <a class="folder-tile panel" href="{{ url_for('folders_page').include_query_params(folder=child.id) }}">
+      <div class="panel folder-card">
+        <a class="folder-tile" href="{{ url_for('folders_page').include_query_params(folder=child.id) }}">
           {{ icon('folder-icon') }}<span>{{ child.name }}<small>{{ child.discipline }}</small></span>
         </a>
         {% with target_folder=child %}{% include "folder_delete.html" %}{% endwith %}
@@ -60,7 +61,6 @@
       </label>
       <button class="secondary" type="submit">Переместить папку</button>
     </form>
-    {% with target_folder=current_folder %}{% include "folder_delete.html" %}{% endwith %}
   </section>
 {% endif %}
 {% endblock %}

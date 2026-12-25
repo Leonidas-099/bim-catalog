@@ -97,6 +97,11 @@ input::file-selector-button { padding: 8px 12px; border-radius: 7px; margin-righ
 .result-title { padding: 20px 24px; }
 .result-title span, .badge { display: inline-block; padding: 3px 9px; background: #e7efff; color: #285dc4; font-size: 13px; font-weight: 600; border-radius: 8px; vertical-align: middle; }
 .results { overflow: hidden; }
+.family-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.family-files { margin-top: 20px; }
+.family-empty { margin: 0; padding: 0 24px 20px; }
+.family-files-form { padding: 20px 24px 24px; }
+.family-empty + .family-files-form { padding-top: 0; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
 th, td { padding: 16px 21px; }

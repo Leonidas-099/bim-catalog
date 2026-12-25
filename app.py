@@ -1,6 +1,7 @@
 import hmac, io, os, re, secrets, hashlib, base64
 from contextlib import nullcontext, asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 try:
     import psycopg
@@ -30,6 +31,7 @@ app = FastAPI(lifespan=lifespan, title="BIM Каталог", version="0.1.0")
 app.add_middleware(SessionMiddleware, secret_key=os.environ.get("BIM_SECRET_KEY") or secrets.token_hex(32), same_site="lax", https_only=os.environ.get("BIM_SECURE_COOKIE") == "1")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
+templates.env.globals["catalog_css_version"] = hashlib.sha256(Path("static/catalog.css").read_bytes()).hexdigest()[:12]
 DEFAULT_DISCIPLINES = ("Архитектура", "Конструкции", "Инженерные системы", "Общие")
 credentials = {role: os.environ.get(f"BIM_{role.upper()}_PASSWORD") for role in ("editor", "viewer")}
 admin_password = os.environ.get("BIM_ADMIN_PASSWORD")

@@ -4,10 +4,14 @@
 <a class="back" href="{{ url_for('catalog').include_query_params(folder=family.folder_id) if family.folder_id else url_for('catalog') }}">{{ 'К папке' if family.folder_id else 'В библиотеку' }}</a>
 <div class="heading">
   <div><h1>{{ family.name }}</h1><p>{{ family.discipline }} · {{ family.category }}</p></div>
-  {% if role in ['admin', 'editor'] %}<a class="primary" href="{{ url_for('upload', family_id=family.id) }}">Добавить версию</a>{% endif %}
-  {% if role == 'admin' %}
-    {{ delete_button(url_for('family_delete', family_id=family.id), csrf, 'Удалить семейство',
-                     'Удалить семейство «' ~ family.name ~ '», все версии RFA и все вложения?') }}
+  {% if role in ['admin', 'editor'] %}
+    <div class="family-actions">
+      <a class="primary" href="{{ url_for('upload', family_id=family.id) }}">Добавить версию</a>
+      {% if role == 'admin' %}
+        {{ delete_button(url_for('family_delete', family_id=family.id), csrf, 'Удалить семейство',
+                         'Удалить семейство «' ~ family.name ~ '», все версии RFA и все вложения?', show_label=true) }}
+      {% endif %}
+    </div>
   {% endif %}
 </div>
 {% if family.description %}<p class="description">{{ family.description }}</p>{% endif %}
@@ -34,9 +38,9 @@
     {% endfor %}
     </tbody>
   </table></div>
-  {% else %}<p>Версий RFA пока нет.</p>{% endif %}
+  {% else %}<p class="family-empty">Версий RFA пока нет.</p>{% endif %}
 </section>
-<section class="panel results">
+<section class="panel results family-files">
   <h2 class="result-title">Файлы семейства</h2>
   {% if attachments %}
     <div class="table-wrap"><table>
@@ -51,9 +55,9 @@
         </td>{% endif %}</tr>
       {% endfor %}</tbody>
     </table></div>
-  {% else %}<p>Сопроводительных файлов пока нет.</p>{% endif %}
+  {% else %}<p class="family-empty">Сопроводительных файлов пока нет.</p>{% endif %}
   {% if role in ['admin', 'editor'] %}
-    <form class="fields" action="{{ url_for('add_attachments', family_id=family.id) }}" method="post" enctype="multipart/form-data">
+    <form class="fields family-files-form" action="{{ url_for('add_attachments', family_id=family.id) }}" method="post" enctype="multipart/form-data">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       {% set required_attachments = true %}
       {% include "attachment_input.html" %}

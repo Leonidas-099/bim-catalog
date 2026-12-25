@@ -9,9 +9,12 @@
 {% if child_folders %}
   <div class="folder-grid">
     {% for child in child_folders %}
-      <a class="folder-tile panel" href="{{ url_for('folders_page').include_query_params(folder=child.id) }}">
-        {{ icon('folder-icon') }}<span>{{ child.name }}<small>{{ child.discipline }}</small></span>
-      </a>
+      <div>
+        <a class="folder-tile panel" href="{{ url_for('folders_page').include_query_params(folder=child.id) }}">
+          {{ icon('folder-icon') }}<span>{{ child.name }}<small>{{ child.discipline }}</small></span>
+        </a>
+        {% with target_folder=child %}{% include "folder_delete.html" %}{% endwith %}
+      </div>
     {% endfor %}
   </div>
 {% else %}
@@ -33,6 +36,15 @@
     <button class="primary" type="submit">Создать папку</button>
   </form>
 </section>
+<section class="panel compact form-panel folder-management">
+  <h2>Добавить раздел</h2>
+  <form method="post" action="{{ url_for('discipline_create') }}" class="fields">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if current_folder %}<input type="hidden" name="folder_id" value="{{ current_folder.id }}">{% endif %}
+    <label>Название раздела<input name="name" maxlength="150" required></label>
+    <button class="primary" type="submit">Создать раздел</button>
+  </form>
+</section>
 {% if current_folder %}
   <section class="panel compact form-panel folder-management">
     <h2>Управление папкой</h2>
@@ -48,11 +60,7 @@
       </label>
       <button class="secondary" type="submit">Переместить папку</button>
     </form>
-    <form method="post" action="{{ url_for('folder_delete', folder_id=current_folder.id) }}"
-          onsubmit="return confirm('Удалить папку? Подпапки перейдут на верхний уровень. Семейства останутся в каталоге без папки.')">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="danger" type="submit">Удалить папку</button>
-    </form>
+    {% with target_folder=current_folder %}{% include "folder_delete.html" %}{% endwith %}
   </section>
 {% endif %}
 {% endblock %}

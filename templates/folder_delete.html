@@ -1,0 +1,5 @@
+<form method="post" action="{{ url_for('folder_delete', folder_id=target_folder.id) }}"
+      onsubmit="return confirm('Удалить эту папку? Подпапки перейдут на верхний уровень, а семейства останутся в каталоге без папки.')">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="danger" type="submit" aria-label="Удалить папку «{{ target_folder.name }}»">Удалить папку</button>
+</form>

@@ -32,13 +32,29 @@ class LibraryTest(unittest.TestCase):
         import app
         from migrate_files import migrate
 
-        with patch.dict(app.credentials, editor="test-password"), TestClient(app.app) as client:
+        with (patch.dict(app.credentials, editor="test-password"),
+              patch.object(app, "admin_password", "test-admin"), TestClient(app.app) as client):
             def token(page):
                 return re.search('name="csrf" value="([^"]+)"', client.get(page).text)[1]
 
+            client.post("/login", data=dict(username="admin", password="test-admin", csrf=token("/login")))
+            admin_csrf = token("/admin/folders")
+            added = client.post("/admin/disciplines", data=dict(name="  Вентиляция ", csrf=admin_csrf))
+            self.assertIn("Вентиляция", added.text)
+            duplicate = client.post("/admin/disciplines", data=dict(name="вентиляция", csrf=admin_csrf))
+            self.assertEqual(duplicate.status_code, 409)
+            parent = client.post("/admin/folders", data=dict(name="Вентиляция", discipline="Вентиляция", csrf=admin_csrf))
+            self.assertIn('action="http://testserver/admin/folders/1/delete"', parent.text)
+            child = client.post("/admin/folders", data=dict(
+                name="Воздуховоды", discipline="Вентиляция", parent_id=1, csrf=admin_csrf))
+            self.assertIn("Воздуховоды", child.text)
+            client.cookies.clear()
             client.post("/login", data=dict(username="editor", password="test-password", csrf=token("/login")))
+            self.assertIn("Вентиляция", client.get("/families/new").text)
+            self.assertEqual(client.post("/admin/disciplines", data=dict(name="Другой")).status_code, 403)
+            self.assertEqual(client.post("/admin/folders/1/delete").status_code, 403)
             data = dict(csrf=token("/families/new"), year="2025", name="Кран", category="Арматура",
-                        discipline="Общие", folder_id="")
+                        discipline="Вентиляция", folder_id="1")
             response = client.post("/families/new", data=data, files=[
                 ("file", ("Кран.rfa", b"first")), ("attachments", ("sizes.csv", b"table")),
                 ("attachments", ("spec.xlsx", b"spec"))])
@@ -61,6 +77,14 @@ class LibraryTest(unittest.TestCase):
                 self.assertEqual(conn.execute("SELECT COUNT(content) AS n FROM versions").fetchone()["n"], 0)
                 conn.execute("""INSERT INTO versions(family_id,revision,year,filename,notes,content)
                              VALUES(1,3,2025,'old.rfa','',?)""", (b"legacy",))
+            client.cookies.clear()
+            client.post("/login", data=dict(username="admin", password="test-admin", csrf=token("/login")))
+            deleted = client.post("/admin/folders/1/delete", data=dict(csrf=token("/admin/folders")))
+            self.assertEqual(deleted.status_code, 200)
+            self.assertIn("Воздуховоды", deleted.text)
+            self.assertIn("Кран", client.get("/?discipline=Вентиляция").text)
+            with app.db() as conn:
+                self.assertIsNone(app.family(conn, 1)["folder_id"])
             client.cookies.clear()
             self.assertEqual(client.get(url + "/attachments/3").status_code, 401)
 

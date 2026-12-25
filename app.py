@@ -30,7 +30,7 @@ app = FastAPI(lifespan=lifespan, title="BIM Каталог", version="0.1.0")
 app.add_middleware(SessionMiddleware, secret_key=os.environ.get("BIM_SECRET_KEY") or secrets.token_hex(32), same_site="lax", https_only=os.environ.get("BIM_SECURE_COOKIE") == "1")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
-disciplines = ("Архитектура", "Конструкции", "Инженерные системы", "Общие")
+DEFAULT_DISCIPLINES = ("Архитектура", "Конструкции", "Инженерные системы", "Общие")
 credentials = {role: os.environ.get(f"BIM_{role.upper()}_PASSWORD") for role in ("editor", "viewer")}
 admin_password = os.environ.get("BIM_ADMIN_PASSWORD")
 
@@ -98,7 +98,11 @@ def initialize_schema(conn):
             uploaded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE INDEX IF NOT EXISTS attachments_family ON attachments(family_id);
+        CREATE TABLE IF NOT EXISTS disciplines (name TEXT PRIMARY KEY);
+        CREATE UNIQUE INDEX IF NOT EXISTS disciplines_name_lower ON disciplines(lower(name));
     """)
+    for discipline in DEFAULT_DISCIPLINES:
+        conn.execute("INSERT INTO disciplines(name) VALUES (?) ON CONFLICT DO NOTHING", (discipline,))
     bootstrap = [("admin", admin_password, "admin"), ("editor", credentials.get("editor"), "editor"), ("viewer", credentials.get("viewer"), "viewer")]
     for username, password, role in bootstrap:
         if password:
@@ -110,8 +114,12 @@ def csrf(request):
         token = secrets.token_urlsafe(32); request.session["csrf"] = token
     return token
 
+def discipline_names(conn):
+    return [row["name"] for row in conn.execute("SELECT name FROM disciplines ORDER BY name")]
+
+
 def context(request, **extra):
-    return {"request": request, "csrf": csrf(request), "disciplines": disciplines, "attachment_types": sorted(ATTACHMENT_TYPES), "role": request.session.get("role"), "username": request.session.get("username"), **extra}
+    return {"request": request, "csrf": csrf(request), "attachment_types": sorted(ATTACHMENT_TYPES), "role": request.session.get("role"), "username": request.session.get("username"), **extra}
 
 def require_role(request: Request, role=None, public=False):
     current = request.session.get("role")
@@ -209,11 +217,12 @@ async def catalog(request: Request):
                       root_only=not any((folder, query, discipline, year, tag, functional_type)),
                       folder_id=selected_folder_id)
         years = [r["year"] for r in conn.execute("SELECT DISTINCT year FROM versions ORDER BY year DESC")]
+        disciplines = discipline_names(conn)
     return templates.TemplateResponse(
         request=request, name="catalog.html",
         context=context(request, families=rows, query=query, discipline=discipline, year=year,
                         tag=tag, functional_type=functional_type, years=years, folder=folder,
-                        folder_path=path, child_folders=children),
+                        folder_path=path, child_folders=children, disciplines=disciplines),
     )
 
 @app.get("/families/{family_id:int}", response_class=HTMLResponse)
@@ -236,19 +245,20 @@ async def detail(request: Request, family_id: int):
 @app.get("/families/{family_id:int}/versions/new", response_class=HTMLResponse)
 async def upload_page(request: Request, family_id: int|None=None, folder: int|None=None):
     require_role(request, role="editor")
-    conn = db()
-    existing_family = family(conn, family_id) if family_id is not None else None
-    folders = conn.execute("SELECT id,name FROM folders ORDER BY name").fetchall()
-    categories = sorted(storage.CATEGORIES |
-                        {row["category"] for row in conn.execute("SELECT DISTINCT category FROM families")})
-    conn.close()
+    with db() as conn:
+        existing_family = family(conn, family_id) if family_id is not None else None
+        folders = conn.execute("SELECT id,name FROM folders ORDER BY name").fetchall()
+        categories = sorted(storage.CATEGORIES |
+                            {row["category"] for row in conn.execute("SELECT DISTINCT category FROM families")})
+        disciplines = discipline_names(conn)
     earliest_revit_year = 2019
     latest_revit_year = min(datetime.now(timezone.utc).year + 1, 2099)
     revit_years = range(latest_revit_year, earliest_revit_year - 1, -1)
     return templates.TemplateResponse(
         request=request,
         name="upload.html",
-        context=context(request, family=existing_family, categories=categories, folders=folders, revit_years=revit_years, selected_folder=folder),
+        context=context(request, family=existing_family, categories=categories, folders=folders,
+                        revit_years=revit_years, selected_folder=folder, disciplines=disciplines),
     )
 
 ATTACHMENT_TYPES = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt", ".rtf",
@@ -284,12 +294,14 @@ def upload(request: Request, family_id: int | None = None, csrf_token: str = For
     check_post(request, csrf_token)
     filename = upload_name(file)
     name, category = name.strip(), category.strip()
-    if (family_id is None and not (0 < len(name) <= 150 and discipline in disciplines and 0 < len(category) <= 100)
+    if (family_id is None and not (0 < len(name) <= 150 and 0 < len(category) <= 100)
             or not re.fullmatch(r"20[0-9]{2}", year) or not filename.lower().endswith(".rfa")
             or not 4 < len(filename) <= 255 or len(notes) > 2000 or len(description) > 2000):
         raise HTTPException(400, "Проверьте название, раздел, год и файл .rfa")
     with storage.publication() as created, db() as conn:
         if family_id is None:
+            if discipline not in discipline_names(conn):
+                raise HTTPException(400, "Выберите раздел из списка.")
             result = conn.execute("""
                 INSERT INTO families(name,discipline,category,description,tags,functional_type,folder_id)
                 VALUES(?,?,?,?,?,?,?) RETURNING id
@@ -478,6 +490,7 @@ async def folders_page(request: Request, folder: int | None = None):
     require_role(request, role="admin")
     with db() as conn:
         folders = folder_index(conn)
+        disciplines = discipline_names(conn)
     path = folder_path(folders, folder)
     current = path[-1] if path else None
     children = [row for row in folders.values() if row["parent_id"] == folder]
@@ -491,12 +504,31 @@ async def folders_page(request: Request, folder: int | None = None):
     return templates.TemplateResponse(
         request=request, name="folders.html",
         context=context(request, folder_path=path, current_folder=current,
-                        child_folders=children, destinations=destinations),
+                        child_folders=children, destinations=destinations, disciplines=disciplines),
     )
 
 def redirect_to_folders(folder_id):
     location = "/admin/folders" if folder_id is None else f"/admin/folders?folder={folder_id}"
     return RedirectResponse(location, status_code=HTTP_303_SEE_OTHER)
+
+@app.post("/admin/disciplines")
+def discipline_create(request: Request, name: str = Form(""), folder_id: int | None = Form(None),
+                      csrf_token: str = Form("", alias="csrf")):
+    require_role(request, role="admin")
+    check_post(request, csrf_token)
+    name = " ".join(name.split())
+    if not 0 < len(name) <= 150 or "\x00" in name:
+        raise HTTPException(400, "Введите название раздела длиной до 150 символов.")
+    with db() as conn:
+        if folder_id is not None:
+            folder_path(folder_index(conn), folder_id)
+        created = conn.execute(
+            "INSERT INTO disciplines(name) VALUES (?) ON CONFLICT DO NOTHING RETURNING name", (name,)
+        ).fetchone()
+        if not created:
+            raise HTTPException(409, "Раздел с таким названием уже есть.")
+        audit(request, "discipline_create", details=name, connection=conn)
+    return redirect_to_folders(folder_id)
 
 @app.post("/admin/folders")
 async def folder_create(request: Request, name: str = Form(""), discipline: str = Form("Общие"),
@@ -504,9 +536,11 @@ async def folder_create(request: Request, name: str = Form(""), discipline: str 
     require_role(request, role="admin")
     check_post(request, csrf_token)
     name = name.strip()
-    if not 0 < len(name) <= 150 or discipline not in disciplines:
+    if not 0 < len(name) <= 150:
         raise HTTPException(400, "Укажите название и раздел.")
     with db() as conn:
+        if discipline not in discipline_names(conn):
+            raise HTTPException(400, "Выберите раздел из списка.")
         conn.execute("LOCK TABLE folders IN SHARE ROW EXCLUSIVE MODE")
         folders = folder_index(conn)
         folder_path(folders, parent_id)
@@ -541,7 +575,12 @@ async def folder_delete(request: Request, folder_id: int, csrf_token: str = Form
     check_post(request, csrf_token)
     with db() as conn:
         conn.execute("LOCK TABLE folders IN SHARE ROW EXCLUSIVE MODE")
-        current = folder_path(folder_index(conn), folder_id)[-1]
+        folders = folder_index(conn)
+        current = folder_path(folders, folder_id)[-1]
+        root_names = {row["name"] for row in folders.values()
+                      if row["parent_id"] is None and row["id"] != folder_id}
+        if any(row["parent_id"] == folder_id and row["name"] in root_names for row in folders.values()):
+            raise HTTPException(409, "На верхнем уровне уже есть одноимённая папка. Сначала переместите подпапку.")
         conn.execute("DELETE FROM folders WHERE id=?", (folder_id,))
         audit(request, "folder_delete", details=f'{current["name"]} (№{folder_id})', connection=conn)
     return redirect_to_folders(current["parent_id"])

@@ -25,4 +25,25 @@
     </tbody>
   </table></div>
 </section>
+<section class="panel results">
+  <h2 class="result-title">Файлы семейства</h2>
+  {% if attachments %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Файл</th><th>Размер</th><th>Добавлен (UTC)</th></tr></thead>
+      <tbody>{% for item in attachments %}
+        <tr><td>{% if role %}<a href="{{ url_for('download_attachment', family_id=family.id, attachment_id=item.id) }}">{{ item.filename }}</a>
+        {% else %}<a href="{{ url_for('login_page') }}">Войдите, чтобы скачать {{ item.filename }}</a>{% endif %}</td>
+        <td>{{ item.file_size|filesizeformat(true) }}</td><td>{{ item.uploaded_at.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  {% else %}<p>Сопроводительных файлов пока нет.</p>{% endif %}
+  {% if role in ['admin', 'editor'] %}
+    <form class="fields" action="{{ url_for('add_attachments', family_id=family.id) }}" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% set required_attachments = true %}
+      {% include "attachment_input.html" %}
+      <button class="secondary" type="submit">Добавить файлы</button>
+    </form>
+  {% endif %}
+</section>
 {% endblock %}

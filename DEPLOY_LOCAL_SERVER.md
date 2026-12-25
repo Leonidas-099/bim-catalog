@@ -246,14 +246,15 @@ docker volume ls
 mkdir -p /opt/bim-catalog/backups
 ```
 
-Создайте дамп PostgreSQL:
+Остановите приложение на время копирования и создайте дамп PostgreSQL.
 
 ```bash
 cd /opt/bim-catalog
+docker compose stop bim-catalog
 docker compose exec -T postgres sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > backups/bim_catalog_$(date +%F).sql
 ```
 
-Семейства хранятся в volume приложения. Для резервной копии остановите приложение на короткое время и сохраните volume Docker или настройте отдельное файловое/S3-совместимое хранилище для `.rfa`.
+До запуска приложения сохраните весь каталог `/app/data` из volume приложения или папку `BIM_LIBRARY_PATH`, включая вложения. Затем выполните `docker compose start bim-catalog`. Восстанавливайте дамп и файлы из одной копии. Настройка папки и перенос старых RFA описаны в [README](README.md#файловая-библиотека).
 
 Не выполняйте:
 

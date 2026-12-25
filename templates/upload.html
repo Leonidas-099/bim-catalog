@@ -14,14 +14,17 @@
         <option value="">Выберите раздел</option>
         {% for item in disciplines %}<option {% if '' == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
       </select></label>
-      <label>Папка
+      <label>Папка в веб-каталоге
         <select name="folder_id"{% if not folders %} aria-describedby="folder-help"{% endif %}>
           <option value="">Без папки</option>
           {% for folder in folders %}<option value="{{ folder.id }}"{% if folder.id == selected_folder %} selected{% endif %}>{{ folder.name }}</option>{% endfor %}
         </select>
         {% if not folders %}<small id="folder-help">Папок пока нет. Администратор может создать папку в разделе «Папки». Семейство можно опубликовать без папки.</small>{% endif %}
       </label>
-      <label>Функциональный тип<input name="functional_type" maxlength="150" placeholder="например, Дверь"></label><label>Теги<input name="tags" maxlength="500" placeholder="например, фасад, типовое, МГЭ"></label><label>Категория<input name="category" placeholder="Например, двери" maxlength="100" required value="{{ '' }}"></label>
+      <label>Функциональный тип<input name="functional_type" maxlength="150" placeholder="например, Дверь"></label><label>Теги<input name="tags" maxlength="500" placeholder="например, фасад, типовое, МГЭ"></label><label>Категория на диске
+        <input name="category" list="categories" placeholder="Например, Арматура" maxlength="100" required>
+        <datalist id="categories">{% for category in categories %}<option value="{{ category }}">{% endfor %}</datalist>
+        <small>Выберите существующую категорию или введите новую. Внутри неё появится папка семейства.</small></label>
       <label>Описание<textarea name="description" maxlength="2000">{{ '' }}</textarea></label>
     {% endif %}
     <label>Год Revit
@@ -31,6 +34,7 @@
       </select>
     </label>
     <label>Файл семейства (.rfa)<input type="file" name="file" accept=".rfa" required></label>
+    {% include "attachment_input.html" %}
     <label>Комментарий к версии<textarea name="notes" maxlength="2000">{{ '' }}</textarea></label>
     <button class="primary" type="submit">Опубликовать</button>
   </form>

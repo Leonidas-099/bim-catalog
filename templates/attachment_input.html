@@ -1,0 +1,4 @@
+<label>Сопроводительные файлы
+  <input type="file" name="attachments" multiple {% if required_attachments %}required{% endif %} accept="{{ attachment_types|join(',') }}">
+  <small>Можно выбрать несколько файлов. Они будут доступны для всех версий семейства.</small>
+</label>

@@ -15,7 +15,7 @@ services:
       postgres:
         condition: service_healthy
     volumes:
-      - bim_catalog_data:/app/data
+      - ${BIM_LIBRARY_PATH:-bim_catalog_data}:/app/data
     restart: unless-stopped
 
   postgres:
